@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>家計簿アプリ ご紹介</title>
+<style>
+  :root {
+    --stage-1: #0b1220;
+    --stage-2: #101a30;
+    --paper: #e7ebf3;
+    --paper-dim: #8d9ac0;
+    --accent: #6366f1;
+    --accent-soft: #a5b4fc;
+    --stage-line: rgba(231,235,243,0.12);
+
+    --app-bg: #f8fafc;
+    --card: #ffffff;
+    --line: #e2e8f0;
+    --ink: #0f172a;
+    --ink-dim: #64748b;
+    --ink-faint: #94a3b8;
+    --good: #059669;
+    --good-bg: #ecfdf5;
+    --warn: #d97706;
+    --warn-bg: #fffbeb;
+    --bad: #e11d48;
+    --bad-bg: #fff1f2;
+    --tag: #7c3aed;
+    --tag-bg: #f5f3ff;
+  }
+
+  * { box-sizing: border-box; }
+  table, input, select, button, textarea { font: inherit; color: inherit; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--stage-1);
+    color: var(--paper);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+
+  .stage {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+    padding: 28px 16px 40px;
+    background:
+      radial-gradient(1100px 500px at 50% -10%, rgba(99,102,241,0.20), transparent 60%),
+      linear-gradient(180deg, var(--stage-1), var(--stage-2));
+  }
+
+  .masthead {
+    width: 100%;
+    max-width: 880px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .masthead .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-soft);
+    font-weight: 600;
+  }
+  .masthead h1 {
+    font-family: ui-serif, Georgia, "Times New Roman", serif;
+    font-size: clamp(20px, 3vw, 26px);
+    font-weight: 600;
+    margin: 4px 0 0;
+    color: var(--paper);
+    text-wrap: balance;
+  }
+  .masthead .stepcount {
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+    color: var(--paper-dim);
+    white-space: nowrap;
+  }
+
+  .frame {
+    width: 100%;
+    max-width: 880px;
+    background: var(--card);
+    border-radius: 16px;
+    box-shadow: 0 30px 70px -20px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.06);
+    overflow: hidden;
+  }
+  .frame-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #eef1f6;
+    border-bottom: 1px solid var(--line);
+  }
+  .frame-bar .dot { width: 9px; height: 9px; border-radius: 50%; background: #cbd3e1; }
+  .frame-bar .addr {
+    margin-left: 8px;
+    font-size: 11px;
+    color: var(--ink-faint);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .screen {
+    padding: 18px 20px 22px;
+    color: var(--ink);
+    font-size: 13px;
+    min-height: 430px;
+  }
+  .screen h2.app-title { font-size: 15px; font-weight: 700; margin: 0 0 12px; letter-spacing: -0.01em; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tab {
+    font-size: 11.5px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line);
+    color: var(--ink-dim); background: #fff;
+  }
+  .tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  .kpi { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; }
+  .kpi .label { font-size: 10.5px; color: var(--ink-faint); margin-bottom: 5px; }
+  .kpi .value { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi .value.good { color: var(--good); }
+  .kpi .value.bad { color: var(--bad); }
+
+  .card-block { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; margin-bottom: 12px; }
+  .card-block h3 { font-size: 12px; font-weight: 700; margin: 0 0 8px; }
+  .card-block .sub { font-size: 11px; color: var(--ink-faint); margin: -4px 0 8px; }
+
+  .txn-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); gap: 10px; }
+  .txn-row:first-of-type { border-top: none; }
+  .txn-left .desc { font-weight: 600; font-size: 12.5px; }
+  .txn-left .meta { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+  .txn-left .date { font-size: 10.5px; color: var(--ink-faint); }
+  .pill { font-size: 10px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-dim); white-space: nowrap; }
+  .pill.tag { background: var(--tag-bg); color: var(--tag); border-color: #ede9fe; }
+  .pill.unclassified { background: var(--warn-bg); color: var(--warn); border-color: #fde68a; }
+  .pill.confirmed { background: var(--good-bg); color: var(--good); border-color: #a7f3d0; }
+  .txn-right { display: flex; align-items: center; gap: 10px; }
+  .amount { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .amount.neg { color: var(--ink); }
+  .amount.pos { color: var(--good); }
+
+  .field-row { display: flex; align-items: center; gap: 8px; margin: 7px 0; flex-wrap: wrap; }
+  .field-row .flabel { width: 46px; font-size: 11px; color: var(--ink-faint); flex-shrink: 0; }
+  .select-fake, .input-fake {
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px;
+    background: #fff; color: var(--ink); min-width: 90px;
+  }
+  .select-fake.picked { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,0.12); font-weight: 600; }
+  .chip-btn { font-size: 11px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); color: var(--ink-dim); }
+  .chip-btn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn-primary {
+    background: var(--accent); color: #fff; font-size: 12px; font-weight: 600;
+    padding: 7px 14px; border-radius: 8px; display: inline-block;
+  }
+  .new-tag-input { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .new-tag-input input {
+    border: 1.5px solid var(--accent); border-radius: 8px; padding: 6px 10px; font-size: 12px; color: var(--ink);
+  }
+  .add-link { font-size: 11px; color: var(--accent); font-weight: 600; }
+
+  .classify-panel { background: #f8fafc; border-radius: 10px; padding: 12px 13px; margin-top: 8px; }
+
+  .cat-chip {
+    font-size: 11.5px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line);
+    color: var(--ink-dim); background: #fff; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .cat-chip.fixed { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .cat-wrap { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 14px; }
+
+  .budget-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .budget-row .who { width: 52px; font-size: 12px; color: var(--ink-dim); flex-shrink: 0; }
+  .budget-row input { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; color: var(--ink); }
+  .budget-row .save-btn { font-size: 11px; font-weight: 600; color: #fff; background: var(--accent); padding: 6px 12px; border-radius: 8px; }
+
+  .progress-track { width: 100%; height: 9px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 999px; }
+  .progress-fill.good { background: var(--good); }
+  .progress-fill.warn { background: var(--warn); }
+  .progress-fill.bad { background: var(--bad); }
+  .budget-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  .budget-head .title { font-weight: 700; font-size: 12.5px; }
+  .budget-head .status { font-weight: 700; font-size: 12.5px; }
+  .budget-head .status.good { color: var(--good); }
+  .budget-head .status.bad { color: var(--bad); }
+  .budget-sub { font-size: 11px; color: var(--ink-faint); margin-top: 7px; }
+  .cause-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .cause-row { display: flex; justify-content: space-between; font-size: 11.5px; }
+  .cause-row .name { color: var(--ink); font-weight: 600; }
+  .cause-row .delta { color: var(--bad); font-variant-numeric: tabular-nums; }
+  .link-btn { font-size: 11px; color: var(--accent); font-weight: 600; margin-top: 9px; display: inline-block; }
+
+  .trend-row { display: flex; align-items: center; gap: 10px; margin: 7px 0; }
+  .trend-row .m { width: 58px; font-size: 11px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .trend-row .track { flex: 1; height: 8px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+  .trend-row .amt { width: 68px; text-align: right; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--ink-dim); }
+
+  table.analysis { width: 100%; border-collapse: collapse; font-size: 11.5px; color: var(--ink); }
+  table.analysis th, table.analysis td { padding: 7px 8px; text-align: right; white-space: nowrap; }
+  table.analysis th:first-child, table.analysis td:first-child { text-align: left; }
+  table.analysis thead th { color: var(--ink-faint); font-weight: 600; border-bottom: 1px solid var(--line); }
+  table.analysis tbody tr { border-top: 1px solid #f1f5f9; }
+  table.analysis td:first-child { font-weight: 600; }
+  table.analysis td.up { color: var(--warn); }
+  table.analysis td.down { color: var(--good); }
+  table.analysis td.total { font-weight: 700; color: var(--ink); }
+  table.analysis td.hit { background: #eef2ff; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--accent); cursor: pointer; }
+
+  .drilldown { margin-top: 10px; background: #f8fafc; border-radius: 10px; padding: 10px 12px; }
+  .drilldown .dd-head { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; margin-bottom: 6px; }
+  .drilldown .dd-row { display: flex; justify-content: space-between; font-size: 11.5px; background: #fff; border-radius: 8px; padding: 7px 10px; }
+  .drilldown .dd-row .who { color: var(--ink-faint); font-weight: 400; margin-left: 6px; }
+
+  .axis-toggle { display: flex; gap: 6px; margin-bottom: 10px; }
+  .axis-toggle .chip-btn { font-size: 11.5px; }
+
+  .pillar-list { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+  .pillar { display: flex; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; }
+  .pillar .num { font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; color: var(--accent); flex-shrink: 0; width: 20px; }
+  .pillar .body h4 { margin: 0 0 4px; font-size: 12.5px; font-weight: 700; }
+  .pillar .body p { margin: 0; font-size: 11.5px; color: var(--ink-dim); line-height: 1.55; }
+
+  .entity-picker { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0 14px; }
+  .entity-chip { font-size: 11.5px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: #eef2ff; font-weight: 600; }
+  .entity-chip.ghost { border-style: dashed; border-color: var(--line); color: var(--ink-faint); background: #fff; font-weight: 400; }
+  .dropzone {
+    border: 2px dashed var(--line); border-radius: 12px; padding: 26px 16px; text-align: center; color: var(--ink-faint);
+  }
+  .dropzone svg { margin-bottom: 8px; }
+  .dropzone .dz-label { font-size: 12.5px; color: var(--ink-dim); }
+
+  .receivable-block { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px; padding: 13px 15px; margin-bottom: 12px; }
+  .receivable-block h3 { font-size: 12px; font-weight: 700; margin: 0 0 8px; color: #0369a1; }
+  .receivable-row { display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1px solid #e0f2fe; border-radius: 10px; padding: 9px 12px; }
+  .receivable-row .desc { font-weight: 600; font-size: 12.5px; }
+  .receivable-row .claim { font-size: 10.5px; color: var(--ink-faint); margin-top: 2px; }
+  .btn-sky { background: #0284c7; color: #fff; font-size: 11px; font-weight: 600; padding: 6px 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px; }
+  .match-panel { background: #f0f9ff; border-radius: 10px; padding: 12px 13px; margin-top: 8px; }
+  .match-panel p.hint { margin: 0 0 8px; color: #075985; font-size: 11px; }
+  .match-list { background: #fff; border: 1px solid #e0f2fe; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .match-list .m-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 11.5px; }
+  .match-list .m-row input { accent-color: var(--accent); }
+  .match-sum { display: flex; align-items: center; justify-content: space-between; }
+  .match-sum .ok { color: var(--good); font-weight: 600; font-size: 11.5px; }
+  .split-note { color: var(--ink-faint); font-size: 11px; margin-top: 8px; }
+
+  .group-head { display: flex; align-items: center; justify-content: space-between; }
+  .group-head .name { font-weight: 600; font-size: 12.5px; }
+  .group-head .count { font-size: 10.5px; color: var(--ink-faint); margin-left: 6px; }
+  .group-item { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); font-size: 11.5px; }
+  .group-item .idesc { color: var(--ink-dim); }
+  .rule-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 11.5px; }
+  .rule-row:first-of-type { border-top: none; }
+  .rule-row .vendor { flex: 1; font-weight: 600; }
+  .rule-row .count { color: var(--ink-faint); font-size: 10.5px; white-space: nowrap; }
+  .suggested { color: var(--ink-dim); }
+
+  .caption {
+    width: 100%;
+    max-width: 880px;
+    padding: 2px 6px;
+  }
+  .caption .eyebrow {
+    font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-soft); font-weight: 600;
+  }
+  .caption h2 {
+    font-family: ui-serif, Georgia, "Times New Roman", serif;
+    font-size: clamp(19px, 2.6vw, 24px);
+    margin: 5px 0 8px;
+    color: var(--paper);
+    text-wrap: balance;
+  }
+  .caption p {
+    margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--paper-dim); max-width: 62ch;
+  }
+
+  .nav-bar {
+    width: 100%;
+    max-width: 880px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 4px;
+  }
+  .dots { display: flex; gap: 7px; }
+  .dot-step {
+    width: 8px; height: 8px; border-radius: 50%; background: rgba(231,235,243,0.22); cursor: pointer; border: none; padding: 0;
+  }
+  .dot-step.on { background: var(--accent-soft); width: 20px; border-radius: 999px; }
+  .nav-buttons { display: flex; gap: 8px; }
+  .nav-btn {
+    font-size: 13px; font-weight: 600; padding: 9px 18px; border-radius: 10px; border: 1px solid var(--stage-line);
+    background: rgba(255,255,255,0.04); color: var(--paper); cursor: pointer;
+  }
+  .nav-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .nav-btn:disabled { opacity: 0.35; cursor: default; }
+  .nav-btn:focus-visible, .dot-step:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+
+  .slide { display: none; }
+  .slide.active { display: block; }
+
+  @media (max-width: 560px) {
+    .grid3 { grid-template-columns: 1fr; }
+    .masthead { flex-direction: column; align-items: flex-start; gap: 2px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="masthead">
+    <div>
+      <div class="eyebrow">家計簿アプリ・製品ツアー</div>
+      <h1>自動連携ではなく、CSVで。細分化ではなく、タグで。</h1>
+    </div>
+    <div class="stepcount"><span id="stepNow">1</span> / 16</div>
+  </div>
+
+  <div class="frame">
+    <div class="frame-bar">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="addr" id="addrLabel">家計簿アプリ ― ダッシュボード</span>
+    </div>
+    <div class="screen">
+
+      <!-- 0: mission -->
+      <section class="slide active" data-title="この家計簿アプリが大事にしていること" data-desc="銀行連携でも、細かすぎるカテゴリでもありません。PayPay時代のお金のやり取りに合わせて設計した、3つのこだわりがあります。">
+        <h2 class="app-title">はじめに</h2>
+        <div class="pillar-list">
+          <div class="pillar"><span class="num">01</span><div class="body"><h4>銀行連携ではなく、CSVアップロード</h4><p>自動連携は便利な反面、維持に課金が必要だったり、四六時中残高が気になったりします。CSV・Excelを月1回取り込む方式なら追加費用の心配がなく、家計に向き合うのは月1回のこの時間だけで十分です。</p></div></div>
+          <div class="pillar"><span class="num">02</span><div class="body"><h4>個人の家計簿に「消込」という発想を</h4><p>PayPayの普及で、誰かの分を立て替えて、後で送金してもらう場面が急増しました。送金は収入ではないし、立替額は自分ひとりの支出でもありません。カード明細とPayPay明細を突き合わせ（消込み）、正確な自己負担額を残します。</p></div></div>
+          <div class="pillar"><span class="num">03</span><div class="body"><h4>カテゴリは増やしすぎず、タグで深掘り</h4><p>カテゴリを細分化すると、後で分析しづらくなります。大分類（カテゴリ）は固定したまま、食費の中の「カフェ」「飲み会」のように、タグで必要な粒度だけ足していきます。</p></div></div>
+        </div>
+      </section>
+
+      <!-- 0.5: csv upload -->
+      <section class="slide" data-title="銀行連携ではなく、CSVで取り込む" data-desc="カード・銀行・PayPayが発行するCSV／Excelの明細ファイルをそのまま取り込みます。口座情報の連携登録は不要。月1回、明細をダウンロードして取り込むだけです。">
+        <h2 class="app-title">CSVを取り込む</h2>
+        <div class="tabs">
+          <span class="tab active">カード</span><span class="tab">銀行</span><span class="tab">PayPay</span>
+        </div>
+        <p style="font-size:11.5px; color:var(--ink-dim); margin:0 0 4px;">どのカードですか？</p>
+        <div class="entity-picker">
+          <span class="entity-chip">デモ楽天カード（Aさん）</span>
+          <span class="entity-chip ghost">＋ 新しく登録する</span>
+        </div>
+        <div class="dropzone">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <div class="dz-label">「デモ楽天カード」のCSV/Excelを選択</div>
+        </div>
+      </section>
+
+      <!-- 1: overview -->
+      <section class="slide" data-title="はじめに ― 未整理の状態からスタート" data-desc="カード・銀行・PayPayを取り込むと、まずは「未確定」の明細としてここに並びます。ここから分類・タグ付け・確定を行っていきます。">
+        <h2 class="app-title">家計簿アプリ</h2>
+        <div class="tabs">
+          <span class="tab active">👤 Aさん</span><span class="tab">👤 Bさん</span><span class="tab">🏠 共通</span>
+        </div>
+        <div class="grid3">
+          <div class="kpi"><div class="label">今月の収入</div><div class="value">¥285,000</div></div>
+          <div class="kpi"><div class="label">今月の支出（総支出）</div><div class="value">¥90,800</div></div>
+          <div class="kpi"><div class="label">今月は黒字です</div><div class="value good">¥194,200</div></div>
+        </div>
+        <div class="card-block">
+          <h3>カード明細 ― デモ楽天カード</h3>
+          <div class="sub">未確定（2）</div>
+          <div class="txn-row">
+            <div class="txn-left"><div class="desc">ABCマート</div><div class="meta"><span class="date">2026-07-12</span><span class="pill unclassified">未分類</span></div></div>
+            <div class="txn-right"><span class="amount neg">-¥4,500</span></div>
+          </div>
+          <div class="txn-row">
+            <div class="txn-left"><div class="desc">カフェ ドトール</div><div class="meta"><span class="date">2026-07-10</span><span class="pill unclassified">未分類</span></div></div>
+            <div class="txn-right"><span class="amount neg">-¥1,200</span></div>
+          </div>
+          <div class="sub" style="margin-top:10px;">確定済み（2）</div>
+          <div class="txn-row">
+            <div class="txn-left"><div class="desc">居酒屋 とりよし</div><div class="meta"><span class="date">2026-07-05</span><span class="pill tag">飲み会</span></div></div>
+            <div class="txn-right"><span class="amount neg">-¥7,200</span><span class="pill confirmed">確定済み</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2: card classify + tag -->
+      <section class="slide" data-title="カテゴリを増やす代わりに、タグを足す" data-desc="カテゴリを細分化しすぎると、後で分析しづらくなります。だから大分類は「食費」のまま固定し、カフェ・飲み会・ランチのような中分類はタグで自由に。分類の手間を増やさずに、何を減らすべきかが見えてきます。">
+        <h2 class="app-title">カード明細 ― 未確定の分類</h2>
+        <div class="card-block">
+          <div class="txn-row">
+            <div class="txn-left"><div class="desc">カフェ ドトール</div><div class="meta"><span class="date">2026-07-10</span></div></div>
+            <div class="txn-right"><span class="amount neg">-¥1,200</span></div>
+          </div>
+          <div class="classify-panel">
+            <div class="field-row"><span class="flabel">カテゴリ</span><span class="select-fake picked">食費</span>
+              <span class="chip-btn on">日々の支出</span><span class="chip-btn">サブスク</span><span class="chip-btn">一時的な支出</span>
+            </div>
+            <div class="field-row"><span class="flabel">タグ</span><span class="select-fake picked">カフェ</span></div>
+            <span class="btn-primary">この内容で確定</span>
+          </div>
+        </div>
+        <p style="color:var(--ink-faint); font-size:11.5px; margin-top:2px;">カテゴリ・支出分類・タグをまとめて選んで、1回のクリックで反映と確定が同時に完了します。</p>
+      </section>
+
+      <!-- bulk classify -->
+      <section class="slide" data-title="同じ店名の明細は、まとめて分類" data-desc="同じ店名の明細が2件以上あれば、まとめて分類の対象になります。カテゴリ・支出分類・タグを1回選ぶだけで、まとめて反映して確定できます。">
+        <h2 class="app-title">カード明細 ― まとめて分類</h2>
+        <div class="card-block">
+          <div class="group-head"><span class="name">マスター国内利用　mzz カブシキガイシャループ</span><span class="count">4件</span></div>
+          <div class="classify-panel">
+            <div class="field-row"><span class="flabel">カテゴリ</span><span class="select-fake picked">交通費</span>
+              <span class="chip-btn on">日々の支出</span><span class="chip-btn">サブスク</span><span class="chip-btn">一時的な支出</span>
+            </div>
+            <div class="field-row"><span class="flabel">タグ</span><span class="select-fake">タグなし</span></div>
+            <span class="btn-primary">この内容でまとめて確定</span>
+          </div>
+          <div class="group-item"><span class="idesc">2026-07-01</span><span>-¥200</span></div>
+          <div class="group-item"><span class="idesc">2026-07-02</span><span>-¥200</span></div>
+          <div class="group-item"><span class="idesc">2026-07-02</span><span>-¥980</span></div>
+          <div class="group-item"><span class="idesc">2026-07-03</span><span>-¥1,500</span></div>
+        </div>
+        <p style="color:var(--ink-faint); font-size:11.5px; margin-top:2px;">1件ずつ違うカテゴリにしたい場合は、行ごとに選んでから「個別に設定した内容でまとめて確定」も選べます。</p>
+      </section>
+
+      <!-- auto learned rules -->
+      <section class="slide" data-title="次からは、自動で分類ずみに" data-desc="一度分類したお店は、次に同じ名前の明細が来たとき自動でカテゴリ・タグが仮に設定されます。あとは確認して確定するだけ。翌月以降の入力の手間が減っていきます。">
+        <h2 class="app-title">カード明細 ― 未確定（分類学習ずみ）</h2>
+        <div class="card-block">
+          <div class="txn-row">
+            <div class="txn-left"><div class="desc">マスター国内利用　mzz カブシキガイシャループ</div><div class="meta"><span class="date">2026-08-02</span><span class="pill" style="background:var(--tag-bg); color:var(--ink-dim); border-color:var(--line);">交通費（自動）</span></div></div>
+            <div class="txn-right"><span class="amount neg">-¥200</span></div>
+          </div>
+        </div>
+        <h3 style="font-size:11.5px; font-weight:700; margin:14px 0 6px; color:var(--ink-dim);">よく使う分類ルール</h3>
+        <div class="card-block">
+          <div class="rule-row"><span class="vendor">マスター国内利用　mzz カブシキガイシャループ</span><span class="count">13件</span><span class="select-fake suggested">交通費</span></div>
+          <div class="rule-row"><span class="vendor">マスター国内利用　myy ｽﾏ-ﾄｲ-ｴﾂｸｽ ｼﾞｴｲｱ</span><span class="count">7件</span><span class="select-fake suggested">通信費</span></div>
+          <div class="rule-row"><span class="vendor">居酒屋 とりよし</span><span class="count">3件</span><span class="select-fake suggested">交際費</span></div>
+        </div>
+      </section>
+
+      <!-- advance: record split -->
+      <section class="slide" data-title="見かけの金額ではなく、自分の負担分を" data-desc="PayPayが広まってから、誰かの分を立て替えて後で送金してもらう場面が増えました。カード明細の額面が¥9,000でも、3人で割れば自分の負担は¥3,000。この時点から家計には¥3,000として計上されます。">
+        <h2 class="app-title">カード明細 ― 立替を記録</h2>
+        <div class="card-block">
+          <div class="txn-row">
+            <div class="txn-left"><div class="desc">居酒屋 みんなの部屋<span class="pill" style="margin-left:6px; background:#f0f9ff; color:#0284c7; border-color:#bae6fd;">立替</span></div><div class="meta"><span class="date">2026-07-06</span><span class="pill tag">飲み会</span></div></div>
+            <div class="txn-right"><span class="amount neg">-¥9,000</span></div>
+          </div>
+          <div class="classify-panel">
+            <div class="field-row" style="margin:0 0 8px;">
+              <label style="display:flex; align-items:center; gap:4px; font-size:11.5px;"><input type="radio" checked readonly> 人数で割る</label>
+              <label style="display:flex; align-items:center; gap:4px; font-size:11.5px; color:var(--ink-faint);"><input type="radio" readonly> 会社経費（全額請求）</label>
+              <label style="display:flex; align-items:center; gap:4px; font-size:11.5px; color:var(--ink-faint);"><input type="radio" readonly> 自分の負担額を直接入力</label>
+            </div>
+            <div class="field-row" style="margin:0;">
+              <span class="flabel" style="width:auto;">人数：</span><span class="select-fake picked" style="min-width:36px; text-align:center;">3</span>
+              <span class="split-note" style="margin:0;">自分の負担：<strong style="color:var(--ink)">¥3,000</strong> ／ 相手への請求：<strong style="color:var(--ink)">¥6,000</strong></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- reconcile -->
+      <section class="slide" data-title="あとから届いた送金と「消込」で確定" data-desc="友人からのPayPay送金が届いたら、未回収の立替金と突き合わせます（消込み）。送金は収入ではなく立替の精算だと明確に区別されるので、正確な家計簿が保てます。">
+        <h2 class="app-title">立替金（未回収）― 消込</h2>
+        <div class="receivable-block">
+          <h3>立替金（未回収）</h3>
+          <div class="receivable-row">
+            <div><div class="desc">居酒屋 みんなの部屋</div><div class="claim">請求額：¥6,000（2026-07-06）</div></div>
+            <span class="btn-sky">🔗 消込</span>
+          </div>
+          <div class="match-panel">
+            <p class="hint">入金元の口座（銀行口座またはPayPay）を選び、対応する入金明細にチェックしてください。</p>
+            <div class="select-fake picked" style="display:block; margin-bottom:8px;">PayPay</div>
+            <div class="match-list">
+              <div class="m-row"><input type="checkbox" checked readonly><span style="flex:1;">とりよしより（2026-07-07）</span><span>¥3,000</span></div>
+              <div class="m-row"><input type="checkbox" checked readonly><span style="flex:1;">はなこより（2026-07-07）</span><span>¥3,000</span></div>
+            </div>
+            <div class="match-sum">
+              <span class="ok">選択合計：¥6,000（目標：¥6,000）</span>
+              <span class="btn-sky">この内容で消込む</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4: category fixed toggle -->
+      <section class="slide" data-title="家賃・光熱費は「固定費等」に" data-desc="動かしようのない固定費は、カテゴリ管理の画面でワンクリックして「固定費等」に。予算の対象から自動的に除外され、削れる支出だけに集中できます。">
+        <h2 class="app-title">口座・カード設定 ― カテゴリ管理</h2>
+        <p style="color:var(--ink-faint); font-size:11.5px; margin:0 0 4px;">クリックすると「固定費等（計上しない）」に切り替えられます。</p>
+        <div class="cat-wrap">
+          <span class="cat-chip">食費</span><span class="cat-chip">日用品</span>
+          <span class="cat-chip fixed">光熱費（固定費等）</span><span class="cat-chip">通信費</span>
+          <span class="cat-chip">交通費</span><span class="cat-chip">交際費</span>
+          <span class="cat-chip">娯楽</span><span class="cat-chip">美容</span>
+          <span class="cat-chip fixed">住居（固定費等）</span><span class="cat-chip">保険</span>
+          <span class="cat-chip">その他</span>
+        </div>
+        <div class="card-block" style="background:#f8fafc; border-style:dashed;">
+          <div class="field-row" style="margin:0;"><span class="input-fake" style="flex:1; color:var(--ink-faint);">新しいカテゴリ名（例：奨学金）</span>
+            <span class="chip-btn on">費用として計上する</span><span class="chip-btn">計上しない</span>
+            <span class="btn-primary">追加</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5: budget settings -->
+      <section class="slide" data-title="一人ひとりと、家族共通の予算を" data-desc="個人の使えるお金と、家族共通の生活費、それぞれに毎月の目標額を設定できます。固定費等を除いた実際の支出と比較されます。">
+        <h2 class="app-title">口座・カード設定 ― 予算目標</h2>
+        <p style="color:var(--ink-faint); font-size:11.5px; margin:0 0 10px;">家賃・光熱費など「固定費等」にしたカテゴリを除いた支出と比較されます。</p>
+        <div class="card-block">
+          <div class="budget-row"><span class="who">Aさん</span><input value="15,000" readonly><span class="save-btn">保存</span></div>
+          <div class="budget-row"><span class="who">Bさん</span><input value="15,000" readonly><span class="save-btn">保存</span></div>
+          <div class="budget-row"><span class="who">共通</span><input value="70,000" readonly><span class="save-btn">保存</span></div>
+        </div>
+      </section>
+
+      <!-- 6: healthy budget -->
+      <section class="slide" data-title="順調な月は、ひと目でわかる" data-desc="共通の生活費は目標¥70,000に対して実績¥32,000。進捗バーが緑なら順調のサイン。残りいくら使えるかもすぐわかります。">
+        <h2 class="app-title">ダッシュボード ― 今月の予算（共通）</h2>
+        <div class="card-block">
+          <div class="budget-head"><span class="title">今月の予算（共通）</span><span class="status good">残り ¥38,000</span></div>
+          <div class="progress-track"><div class="progress-fill good" style="width:46%"></div></div>
+          <div class="budget-sub">目標 ¥70,000 ／ 実績 ¥32,000</div>
+        </div>
+        <div class="grid3">
+          <div class="kpi"><div class="label">今月の収入</div><div class="value">¥0</div></div>
+          <div class="kpi"><div class="label">今月の支出（総支出）</div><div class="value">¥32,000</div></div>
+          <div class="kpi"><div class="label">今月は赤字です</div><div class="value bad">-¥32,000</div></div>
+        </div>
+      </section>
+
+      <!-- 7: over budget + cause -->
+      <section class="slide" data-title="使いすぎた月は、原因まで診断" data-desc="目標を超えた月は、直近3か月の平均と比べてどのカテゴリが増えたのかを自動で提示。「交際費」がいつもより多い、と原因がすぐわかります。">
+        <h2 class="app-title">ダッシュボード ― 今月の予算（Aさん）</h2>
+        <div class="card-block">
+          <div class="budget-head"><span class="title">今月の予算（Aさん）</span><span class="status bad">¥4,700超過</span></div>
+          <div class="progress-track"><div class="progress-fill bad" style="width:100%"></div></div>
+          <div class="budget-sub">目標 ¥15,000 ／ 実績 ¥19,700</div>
+          <div class="cause-list">
+            <div class="cause-row"><span class="name">その他</span><span class="delta">+¥4,500（今月 ¥4,500 ／ 普段 ¥0）</span></div>
+            <div class="cause-row"><span class="name">食費</span><span class="delta">+¥3,310（今月 ¥8,000 ／ 普段 ¥4,690）</span></div>
+            <div class="cause-row"><span class="name">交際費</span><span class="delta">+¥1,600（今月 ¥7,200 ／ 普段 ¥5,600）</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8: trend -->
+      <section class="slide" data-title="推移で、貯金体質に近づけているか振り返る" data-desc="先月・先々月と並べて見れば、改善しているのか悪化しているのか一目瞭然。今月は交際費がかさんで、3か月で最も高い実績に。">
+        <h2 class="app-title">ダッシュボード ― 予算の推移（Aさん）</h2>
+        <div class="card-block">
+          <div class="trend-row"><span class="m">2026-05</span><div class="track"><div class="progress-fill good" style="width:76%"></div></div><span class="amt">¥11,380</span></div>
+          <div class="trend-row"><span class="m">2026-06</span><div class="track"><div class="progress-fill warn" style="width:92%"></div></div><span class="amt">¥13,800</span></div>
+          <div class="trend-row"><span class="m">2026-07</span><div class="track"><div class="progress-fill bad" style="width:100%"></div></div><span class="amt">¥19,700</span></div>
+        </div>
+      </section>
+
+      <!-- spend kind -->
+      <section class="slide" data-title="「たまたまの出費」を分けて、日々の浪費だけを見る" data-desc="住民税の支払いや結婚式のご祝儀のような月は、そのままだと日々の支出に見えてしまいます。明細ごとに「日々の支出／サブスク／一時的な支出」を持たせているので、一時的な出費を除いて、本当に見直すべき日々の浪費だけを取り出せます。">
+        <h2 class="app-title">詳細な分析 ― 支出分類で絞り込む</h2>
+        <div class="axis-toggle">
+          <span class="chip-btn">すべて</span><span class="chip-btn on">日々の支出</span><span class="chip-btn">サブスク</span><span class="chip-btn">一時的な支出</span>
+        </div>
+        <table class="analysis">
+          <thead><tr><th>カテゴリ</th><th>2026-05</th><th>2026-06</th><th>2026-07</th><th>合計</th></tr></thead>
+          <tbody>
+            <tr><td>食費</td><td>¥26,580</td><td>¥27,500</td><td class="up">¥35,800</td><td class="total">¥89,880</td></tr>
+            <tr><td>交際費</td><td>¥5,000</td><td class="up">¥6,200</td><td class="up">¥7,200</td><td class="total">¥18,400</td></tr>
+            <tr><td>住民税</td><td style="color:var(--ink-faint);">対象外（一時的な支出）</td><td>−</td><td>−</td><td class="total" style="color:var(--ink-faint);">−</td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--ink-faint); font-size:11.5px; margin-top:8px;">住民税の支払い（56,600円）は「一時的な支出」なので、この表からは除外されています。日々の浪費だけを歪みなく比較できます。</p>
+      </section>
+
+      <!-- 9: detailed analysis category axis -->
+      <section class="slide" data-title="家族3人分を、カテゴリ×月で分析" data-desc="Aさん・Bさん・共通、家全体を合算してカテゴリ別の推移を比較。数字をクリックすれば、その月・そのカテゴリの明細まで確認できます。">
+        <h2 class="app-title">詳細な分析 ― 家全体合算</h2>
+        <div class="tabs">
+          <span class="tab">Aさん</span><span class="tab">Bさん</span><span class="tab">共通</span><span class="tab active">🏠 家全体</span>
+        </div>
+        <div class="axis-toggle"><span class="chip-btn on">カテゴリ別</span><span class="chip-btn">タグ別</span></div>
+        <table class="analysis">
+          <thead><tr><th>カテゴリ</th><th>2026-05</th><th>2026-06</th><th>2026-07</th><th>合計</th></tr></thead>
+          <tbody>
+            <tr><td>住居</td><td>¥80,000</td><td>¥80,000</td><td>¥80,000</td><td class="total">¥240,000</td></tr>
+            <tr><td>食費</td><td>¥26,580</td><td>¥27,500</td><td class="up">¥35,800</td><td class="total">¥89,880</td></tr>
+            <tr><td>光熱費</td><td>¥12,000</td><td class="up">¥13,500</td><td class="up">¥14,000</td><td class="total">¥39,500</td></tr>
+            <tr><td>日用品</td><td>¥9,000</td><td class="up">¥11,300</td><td class="down">¥7,000</td><td class="total">¥27,300</td></tr>
+            <tr><td>交際費</td><td>¥5,000</td><td class="up">¥6,200</td><td class="up">¥7,200</td><td class="total">¥18,400</td></tr>
+            <tr><td>美容</td><td>¥7,000</td><td>−</td><td class="up">¥6,500</td><td class="total">¥13,500</td></tr>
+            <tr><td>その他</td><td>−</td><td>−</td><td class="up">¥4,500</td><td class="total">¥4,500</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 10: tag axis + drilldown -->
+      <section class="slide" data-title="軸をタグに切り替えて、さらに深掘り" data-desc="同じカテゴリの中身を、タグ単位で見られます。「飲み会」だけを抜き出すと、7月は¥7,200。セルをクリックすれば明細もすぐ確認できます。">
+        <h2 class="app-title">詳細な分析 ― 家全体合算</h2>
+        <div class="axis-toggle"><span class="chip-btn">カテゴリ別</span><span class="chip-btn on">タグ別</span></div>
+        <table class="analysis">
+          <thead><tr><th>タグ</th><th>2026-05</th><th>2026-06</th><th>2026-07</th><th>合計</th></tr></thead>
+          <tbody>
+            <tr><td>タグなし</td><td>¥130,600</td><td class="up">¥134,800</td><td class="down">¥129,400</td><td class="total">¥394,800</td></tr>
+            <tr><td>飲み会</td><td>¥5,000</td><td class="up">¥6,200</td><td class="hit up">¥7,200</td><td class="total">¥18,400</td></tr>
+            <tr><td>公共料金</td><td>−</td><td>−</td><td class="up">¥14,000</td><td class="total">¥14,000</td></tr>
+            <tr><td>ランチ</td><td>¥3,000</td><td>−</td><td class="up">¥3,200</td><td class="total">¥6,200</td></tr>
+          </tbody>
+        </table>
+        <div class="drilldown">
+          <div class="dd-head"><span>飲み会・2026-07</span><span style="color:var(--ink-faint); font-weight:400;">閉じる</span></div>
+          <div class="dd-row"><span>居酒屋 とりよし<span class="who">2026-07-05・Aさん</span></span><span>¥7,200</span></div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <div class="caption">
+    <div class="eyebrow" id="capEyebrow">ステップ 1</div>
+    <h2 id="capTitle"></h2>
+    <p id="capDesc"></p>
+  </div>
+
+  <div class="nav-bar">
+    <div class="dots" id="dots"></div>
+    <div class="nav-buttons">
+      <button class="nav-btn" id="prevBtn">戻る</button>
+      <button class="nav-btn primary" id="nextBtn">次へ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const dotsWrap = document.getElementById('dots');
+  const stepNow = document.getElementById('stepNow');
+  const capTitle = document.getElementById('capTitle');
+  const capDesc = document.getElementById('capDesc');
+  const capEyebrow = document.getElementById('capEyebrow');
+  const addrLabel = document.getElementById('addrLabel');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const addrLabels = [
+    'はじめに ― 3つのこだわり', 'CSVを取り込む ― カード', '家計簿アプリ ― ダッシュボード',
+    'カード明細 ― 分類パネル', 'カード明細 ― まとめて分類', 'カード明細 ― 分類学習ずみ',
+    'カード明細 ― 立替を記録', '立替金（未回収）― 消込',
+    '口座・カード設定 ― カテゴリ管理', '口座・カード設定 ― 予算目標', 'ダッシュボード ― 予算（共通）',
+    'ダッシュボード ― 予算（Aさん）', 'ダッシュボード ― 予算の推移', '詳細な分析 ― 支出分類',
+    '詳細な分析 ― カテゴリ別', '詳細な分析 ― タグ別'
+  ];
+
+  let idx = 0;
+  slides.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.className = 'dot-step' + (i === 0 ? ' on' : '');
+    b.setAttribute('aria-label', 'ステップ ' + (i + 1));
+    b.addEventListener('click', () => go(i));
+    dotsWrap.appendChild(b);
+  });
+
+  function render() {
+    slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+    Array.from(dotsWrap.children).forEach((d, i) => d.classList.toggle('on', i === idx));
+    stepNow.textContent = idx + 1;
+    const s = slides[idx];
+    capEyebrow.textContent = 'ステップ ' + (idx + 1);
+    capTitle.textContent = s.dataset.title;
+    capDesc.textContent = s.dataset.desc;
+    addrLabel.textContent = addrLabels[idx];
+    prevBtn.disabled = idx === 0;
+    nextBtn.textContent = idx === slides.length - 1 ? 'はじめに戻る' : '次へ';
+  }
+  function go(i) { idx = Math.max(0, Math.min(slides.length - 1, i)); render(); }
+
+  prevBtn.addEventListener('click', () => go(idx - 1));
+  nextBtn.addEventListener('click', () => { if (idx === slides.length - 1) go(0); else go(idx + 1); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') go(idx + 1);
+    if (e.key === 'ArrowLeft') go(idx - 1);
+  });
+
+  render();
+</script>
+</body>
+</html>
